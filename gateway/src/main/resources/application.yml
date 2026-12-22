@@ -1,0 +1,43 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      routes:
+        - id: candidates-service
+          uri: http://recruiting-candidates:8080
+          predicates:
+            - Path=/api/candidates/**
+          filters:
+            - StripPrefix=1
+
+        - id: interviews-service
+          uri: http://recruiting-interviews:8080
+          predicates:
+            - Path=/api/interviews/**
+          filters:
+            - StripPrefix=1
+
+        - id: notifications-service
+          uri: http://notify-test:8080
+          predicates:
+            - Path=/api/notify/**
+          filters:
+            - StripPrefix=1
+
+        - id: notifications-list
+          uri: http://notify-test:8080
+          predicates:
+            - Path=/api/notifications/**
+          filters:
+            - StripPrefix=1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
