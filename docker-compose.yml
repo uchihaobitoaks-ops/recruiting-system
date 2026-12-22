@@ -1,0 +1,154 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: recruiting
+      POSTGRES_USER: recruiting
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - recruiting-compose-data:/var/lib/postgresql/data
+    networks:
+      - recruiting-compose-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recruiting -d recruiting"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  notify-service:
+    build: ./notify-service
+    networks:
+      - recruiting-compose-network
+    restart: unless-stopped
+
+  candidates-service:
+    build: ./candidates-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/recruiting
+      DB_USERNAME: recruiting
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - recruiting-compose-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 20s
+    restart: unless-stopped
+
+  interviews-service:
+    build: ./interviews-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/recruiting
+      DB_USERNAME: recruiting
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - recruiting-compose-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 20s
+    restart: unless-stopped
+
+  api-gateway:
+    build: ./gateway
+    ports:
+      - "8086:8080"
+    depends_on:
+      candidates-service:
+        condition: service_healthy
+      interviews-service:
+        condition: service_healthy
+      notify-service:
+        condition: service_started
+    networks:
+      - recruiting-compose-network
+    restart: unless-stopped
+
+volumes:
+  recruiting-compose-data:
+
+networks:
+  recruiting-compose-network:
+    driver: bridgeservices:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: recruiting
+      POSTGRES_USER: recruiting
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - recruiting-compose-data:/var/lib/postgresql/data
+    networks:
+      - recruiting-compose-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recruiting -d recruiting"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  notify-service:
+    build:
+      context: ./notify-service
+    networks:
+      - recruiting-compose-network
+    restart: unless-stopped
+
+  candidates-service:
+    build:
+      context: ./candidates-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/recruiting
+      DB_USERNAME: recruiting
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - recruiting-compose-network
+    restart: unless-stopped
+
+  interviews-service:
+    build:
+      context: ./interviews-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/recruiting
+      DB_USERNAME: recruiting
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - recruiting-compose-network
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ./gateway
+    ports:
+      - "8086:8080"
+    depends_on:
+      - notify-service
+      - candidates-service
+      - interviews-service
+    networks:
+      - recruiting-compose-network
+    restart: unless-stopped
+
+volumes:
+  recruiting-compose-data:
+
+networks:
+  recruiting-compose-network:
+    driver: bridge
